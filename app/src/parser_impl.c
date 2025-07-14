@@ -1344,7 +1344,7 @@ static parser_error_t _readSigner(parser_context_t *c, parser_arbitrary_data_t *
 {
     v->signerBuffer = c->buffer + c->offset;
 
-    
+
     uint8_t raw_pubkey[PK_LEN_25519];
     #if defined(LEDGER_SPECIFIC)
     zxerr_t err = crypto_extractPublicKey(raw_pubkey, PK_LEN_25519);
@@ -1378,7 +1378,7 @@ static parser_error_t _readScope(parser_context_t *c)
 {
     uint8_t scope = 0;
     CHECK_ERROR(_readUInt8(c, &scope))
-    
+
     if (scope != SCOPE_AUTH) {
         return parser_invalid_scope;
     }
@@ -1390,7 +1390,7 @@ static parser_error_t _readEncoding(parser_context_t *c)
 {
     uint8_t encoding = 0;
     CHECK_ERROR(_readUInt8(c, &encoding))
-    
+
     if (encoding != ENCODING_BASE64) {
         return parser_invalid_encoding;
     }
@@ -1529,7 +1529,7 @@ static parser_error_t _readAuthData(parser_context_t *c, parser_arbitrary_data_t
         if (!credential_public_key.found_alg) {
             return parser_failed_domain_auth;
         }
-        
+
         const uint8_t *next_byte = cbor_value_get_next_byte(&value);
         size_t bytesConsumed = 0;
 
@@ -1538,7 +1538,7 @@ static parser_error_t _readAuthData(parser_context_t *c, parser_arbitrary_data_t
         }
 
         bytesConsumed = next_byte - (c->buffer + c->offset);
-            
+
         // Advance the parser as many bytes as were consumed by the CBOR parser
         CTX_CHECK_AND_ADVANCE(c, bytesConsumed)
     }
@@ -1550,13 +1550,13 @@ static parser_error_t _readAuthData(parser_context_t *c, parser_arbitrary_data_t
 
         const uint8_t *next_byte = cbor_value_get_next_byte(&value);
         size_t bytesConsumed = 0;
-        
+
         if (next_byte < (c->buffer + c->offset)) {
             return parser_failed_domain_auth;
         }
 
         bytesConsumed = next_byte - (c->buffer + c->offset);
-            
+
         // Advance the parser as many bytes as were consumed by the CBOR parser
         CTX_CHECK_AND_ADVANCE(c, bytesConsumed)
     }
@@ -1574,7 +1574,7 @@ static parser_error_t checkCredentialPublicKeyItem(cbor_value_t *key, cbor_value
     if (cbor_value_is_integer(key)) {
         int keyValue = 0;
         CHECK_ERROR(cbor_value_get_int(key, &keyValue))
-        
+
         if (keyValue == KEY_VALUE_CRV) {
             int valueValue = 0;
             if (cbor_value_is_text_string(value) || cbor_value_is_byte_string(value)) {
@@ -1720,7 +1720,7 @@ static parser_error_t checkCredentialPublicKeyItem(cbor_value_t *key, cbor_value
                     return parser_failed_domain_auth;
             }
         }
-    
+
         // Key is "key_ops"
         else if (keyValue == KEY_VALUE_KEY_OPS) {
             // Value is an array and must contain "sign" and "verify" when using ECDSA
@@ -1783,8 +1783,8 @@ uint16_t parser_mapParserErrorToSW(parser_error_t err) {
     switch (err) {
         case parser_invalid_scope:
             return APDU_CODE_INVALID_SCOPE;
-        case parser_failed_decoding:
-            return APDU_CODE_FAILED_DECODING;
+        case parser_invalid_encoding:
+            return APDU_CODE_INVALID_ENCODING;
         case parser_invalid_signer:
             return APDU_CODE_INVALID_SIGNER;
         case parser_missing_domain:
@@ -1887,8 +1887,8 @@ const char *parser_getErrorDescription(parser_error_t err) {
             return "Msgpack array type expected";
         case parser_invalid_scope:
             return "Invalid Scope";
-        case parser_failed_decoding:
-            return "Failed decoding";
+        case parser_invalid_encoding:
+            return "Invalid Encoding";
         case parser_invalid_signer:
             return "Invalid Signer";
         case parser_missing_domain:
