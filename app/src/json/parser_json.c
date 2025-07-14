@@ -134,7 +134,7 @@ parser_error_t parser_getJsonItemFromTokenIndex(const char *jsonBuffer, uint16_t
     parsed_json_t *json = &parsed_json;
     jsmntok_t token = json->tokens[token_index];
 
-    if (token.type == JSMN_STRING || token.type == JSMN_ARRAY) {
+    if (token.type == JSMN_STRING || token.type == JSMN_ARRAY || token.type == JSMN_PRIMITIVE || token.type == JSMN_OBJECT) {
         if (token.end - token.start > outValLen) {
             return parser_unexpected_buffer_end;
         }
@@ -195,9 +195,9 @@ parser_error_t parser_json_check_canonical(const char *data, uint16_t data_len) 
             +---------------------------------------------------------------------------------------------------------------+
             |                                                                                                               |
             +---------------------------------------------------------------------------------------------------------------+
-                ^     ^      ^           ^     ^     ^     ^                       ^                                      
-                |     |      |           |     |     |     |                       |                                      
-                +-----+      +-----------+     +-----+     +-----------------------+                                      
+                ^     ^      ^           ^     ^     ^     ^                       ^
+                |     |      |           |     |     |     |                       |
+                +-----+      +-----------+     +-----+     +-----------------------+
     Tokens :    firstKey,    firstValue,       secondKey,  secondValue,                  ...
 
         We are only interested in detecting whitespaces in the following ranges (marked as x):
@@ -205,9 +205,9 @@ parser_error_t parser_json_check_canonical(const char *data, uint16_t data_len) 
             +---------------------------------------------------------------------------------------------------------------+
             |xxx       xxxxxx             xxxxx       xxxxx                              ...                                |
             +---------------------------------------------------------------------------------------------------------------+
-                ^     ^      ^           ^     ^     ^     ^                       ^                                      
-                |     |      |           |     |     |     |                       |                                      
-                +-----+      +-----------+     +-----+     +-----------------------+                                      
+                ^     ^      ^           ^     ^     ^     ^                       ^
+                |     |      |           |     |     |     |                       |
+                +-----+      +-----------+     +-----+     +-----------------------+
 
     */
 
