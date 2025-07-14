@@ -56,13 +56,28 @@ void extractHDPath(uint32_t rx, uint32_t offset) {
 __Z_INLINE void extract_accountId_into_HDpath() {
     hdPath[0] = HDPATH_0_DEFAULT;
     hdPath[1] = HDPATH_1_DEFAULT;
+    hdPath[2] = HDPATH_2_DEFAULT;
     hdPath[3] = HDPATH_3_DEFAULT;
     hdPath[4] = HDPATH_4_DEFAULT;
 
     if (G_io_apdu_buffer[OFFSET_DATA_LEN] == 0) {
-        hdPath[2] = HDPATH_2_DEFAULT;
-    } else {
-        hdPath[2] = HDPATH_2_DEFAULT | U4BE(G_io_apdu_buffer, OFFSET_DATA);
+        return;
+    }
+
+    hdPath[2] = HDPATH_2_DEFAULT | U4BE(G_io_apdu_buffer, OFFSET_DATA);
+
+    if (G_io_apdu_buffer[OFFSET_P2] == 0x01) {
+        if (G_io_apdu_buffer[OFFSET_DATA_LEN] != SERIALIZED_HDPATH_LENGTH) {
+            THROW(APDU_CODE_WRONG_LENGTH);
+        }
+
+        memcpy(hdPath, G_io_apdu_buffer + OFFSET_DATA, SERIALIZED_HDPATH_LENGTH);
+
+        const bool mainnet = hdPath[0] == HDPATH_0_DEFAULT && hdPath[1] == HDPATH_1_DEFAULT;
+
+        if (!mainnet) {
+            THROW(APDU_CODE_FAILED_HD_PATH);
+        }
     }
 }
 
@@ -142,7 +157,7 @@ __Z_INLINE bool process_chunk_legacy(__Z_UNUSED volatile uint32_t *tx, uint32_t 
             if (P1 == P1_FIRST_ACCOUNT_ID) {
                 extract_accountId_into_HDpath();
                 accountIdSize = ACCOUNT_ID_LENGTH;
-            } 
+            }
             tx_initialized = true;
             tx_append((unsigned char*)tmpBuff, 2);
 
