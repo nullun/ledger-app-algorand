@@ -697,6 +697,13 @@ static parser_error_t parser_printTxApplication(parser_context_t *ctx,
             pageString(outVal, outValLen, buff, pageIdx, pageCount);
             return parser_ok;
 
+        case IDX_REJECT_VERSION:
+          snprintf(outKey, outKeyLen, "Reject Version");
+          if (uint64_to_str(outVal, outValLen, application->reject_version) != NULL) {
+            return parser_unexpected_error;
+          }
+          return parser_ok;
+
         default:
             break;
     }

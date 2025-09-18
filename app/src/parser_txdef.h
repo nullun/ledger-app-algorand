@@ -91,6 +91,7 @@ typedef enum tx_type_e {
 #define KEY_APP_BOXES             "apbx"
 #define KEY_APP_BOX_INDEX         "i"
 #define KEY_APP_BOX_NAME          "n"
+#define KEY_APP_REJECT_VERSION    "aprv"
 
 #define KEY_APARAMS_TOTAL         "t"
 #define KEY_APARAMS_DECIMALS      "dc"
@@ -209,6 +210,7 @@ typedef struct {
   const uint8_t* aprog;
   const uint8_t* cprog;
   uint16_t app_args_len[MAX_ARG];
+  uint64_t reject_version;
 
   uint64_t foreign_apps[MAX_FOREIGN_APPS];
   uint64_t foreign_assets[MAX_FOREIGN_ASSETS];
@@ -316,6 +318,7 @@ typedef enum {
   IDX_EXTRA_PAGES,
   IDX_APPROVE,
   IDX_CLEAR,
+  IDX_REJECT_VERSION,
 } txn_application_index_e;
 
 typedef enum {
