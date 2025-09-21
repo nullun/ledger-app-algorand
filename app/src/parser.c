@@ -184,6 +184,82 @@ static parser_error_t parser_printBoxes(char *outKey, uint16_t outKeyLen, char *
     return parser_ok;
 }
 
+static parser_error_t parser_printAccessList(char *outKey, uint16_t outKeyLen, char *outVal, uint16_t outValLen, uint8_t displayIdx, uint8_t pageIdx, uint8_t *pageCount, txn_application *application) {
+  if (outKey == NULL || outVal == NULL || application == NULL) {
+    return parser_unexpected_error;
+  }
+
+  const uint8_t refIdx = displayIdx;
+  if (refIdx >= MAX_RESOURCE_ACCESS) return parser_unexpected_value;
+
+  resource_t type = application->access_list[refIdx].type;
+
+  // TODO: Change 80 to 58?
+  char addr[80] = {0};
+  switch (type) {
+    case ACCESS_ADDRESS:
+      snprintf(outKey, outKeyLen, "Access Address");
+      snprintf(outVal, outValLen, "%s", application->access_list[refIdx].address);
+      if (encodePubKey((uint8_t*) addr, sizeof(addr), application->access_list[refIdx].address) == 0) {
+          return parser_unexpected_buffer_end;
+      }
+      pageString(outVal, outValLen, addr, pageIdx, pageCount);
+      break;
+    case ACCESS_ASSET:
+      snprintf(outKey, outKeyLen, "Access Asset");
+      snprintf(outVal, outValLen, "%d", (int)application->access_list[refIdx].asset);
+      break;
+    case ACCESS_APP:
+      snprintf(outKey, outKeyLen, "Access App");
+      snprintf(outVal, outValLen, "%d", (int)application->access_list[refIdx].app);
+      break;
+    case ACCESS_HOLDING:
+      snprintf(outKey, outKeyLen, "Access Holding");
+      const uint64_t holdingAddrIdx = application->access_list[refIdx].holding.addressIdx - 1;
+      const uint64_t holdingAssetIdx = application->access_list[refIdx].holding.assetIdx - 1;
+      char holdingAddr[80] = {0};
+      if (encodePubKey((uint8_t*) holdingAddr, sizeof(holdingAddr), application->access_list[holdingAddrIdx].address) == 0) {
+          return parser_unexpected_buffer_end;
+      }
+      snprintf(outVal, outValLen, "%d+%s", (int)application->access_list[holdingAssetIdx].asset, holdingAddr);
+      break;
+    case ACCESS_LOCAL:
+      snprintf(outKey, outKeyLen, "Access Local");
+      const uint64_t localAddrIdx = application->access_list[refIdx].locals.addressIdx - 1;
+      const uint64_t localAppIdx = application->access_list[refIdx].locals.appIdx - 1;
+      char localAddr[80] = {0};
+      if (encodePubKey((uint8_t*) localAddr, sizeof(localAddr), application->access_list[localAddrIdx].address) == 0) {
+          return parser_unexpected_buffer_end;
+      }
+      snprintf(outVal, outValLen, "%d+%s", (int)application->access_list[localAppIdx].app, localAddr);
+      break;
+    case ACCESS_BOX:
+      snprintf(outKey, outKeyLen, "Access Box");
+      if (application->access_list[refIdx].box.n != NULL && application->access_list[refIdx].box.n_len > 0) {
+
+          bool printable = true;
+          for (uint16_t j = 0; j < application->access_list[refIdx].box.n_len; j++) {
+              printable &= IS_PRINTABLE(*(application->access_list[refIdx].box.n + j));
+          }
+
+          if (printable) {
+              pageStringExt(outVal, outValLen, (const char*) application->access_list[refIdx].box.n,
+                          application->access_list[refIdx].box.n_len, pageIdx, pageCount);
+          } else {
+              base64_encode(outVal, outValLen, (const uint8_t*) application->access_list[refIdx].box.n, application->access_list[refIdx].box.n_len);
+          }
+      } else {
+          char null_box[8] = {0};
+          base64_encode(outVal, outValLen, (const uint8_t*) null_box, sizeof(null_box));
+      }
+      break;
+    default:
+      return parser_unexpected_field;
+  }
+
+  return parser_ok;
+}
+
 static parser_error_t parser_printCommonParams(const parser_tx_t *parser_tx_obj,
                                                uint8_t displayIdx,
                                                char *outKey, uint16_t outKeyLen,
@@ -626,8 +702,13 @@ static parser_error_t parser_printTxApplication(parser_context_t *ctx,
             return parser_printBoxes(outKey, outKeyLen, outVal, outValLen, displayIdx, pageIdx, pageCount, application);
         }
 
+        case IDX_ACCESS_LIST: {
+          const uint8_t tmpIdx = (displayIdx - application->num_boxes) - IDX_BOXES;
+          return parser_printAccessList(outKey, outKeyLen, outVal, outValLen, tmpIdx, pageIdx, pageCount, application);
+        }
+
         case IDX_FOREIGN_APP: {
-            const uint8_t tmpIdx = (displayIdx - (application->num_boxes)) - IDX_BOXES;
+            const uint8_t tmpIdx = (displayIdx - application->num_access - application->num_boxes) - IDX_BOXES;
             // Check max index
             if (tmpIdx >= MAX_FOREIGN_APPS) return parser_unexpected_value;
             snprintf(outKey, outKeyLen, "Foreign app %d", tmpIdx);
@@ -638,7 +719,7 @@ static parser_error_t parser_printTxApplication(parser_context_t *ctx,
         }
 
         case IDX_FOREIGN_ASSET: {
-            const uint8_t tmpIdx = (displayIdx - application->num_foreign_apps - application->num_boxes) - IDX_BOXES;
+            const uint8_t tmpIdx = (displayIdx - application->num_foreign_apps - application->num_access - application->num_boxes) - IDX_BOXES;
             // Check max index
             if (tmpIdx >= MAX_FOREIGN_ASSETS) return parser_unexpected_value;
             snprintf(outKey, outKeyLen, "Foreign asset %d", tmpIdx);
@@ -649,7 +730,7 @@ static parser_error_t parser_printTxApplication(parser_context_t *ctx,
         }
 
         case IDX_ACCOUNTS: {
-            const uint8_t tmpIdx = (displayIdx - application->num_foreign_apps - application->num_foreign_assets - application->num_boxes) - IDX_BOXES;
+            const uint8_t tmpIdx = (displayIdx - application->num_foreign_assets - application->num_foreign_apps - application->num_access - application->num_boxes) - IDX_BOXES;
             uint8_t account[ACCT_SIZE] = {0};
             snprintf(outKey, outKeyLen, "Account %d", tmpIdx);
             CHECK_ERROR(_getAccount(ctx, account, tmpIdx, application->num_accounts))
@@ -661,7 +742,7 @@ static parser_error_t parser_printTxApplication(parser_context_t *ctx,
         }
 
         case IDX_APP_ARGS: {
-            const uint8_t tmpIdx = (displayIdx - application->num_foreign_apps - application->num_foreign_assets - application->num_accounts - application->num_boxes) - IDX_BOXES;
+            const uint8_t tmpIdx = (displayIdx - application->num_accounts - application->num_foreign_assets - application->num_foreign_apps - application->num_access - application->num_boxes) - IDX_BOXES;
             // Check max index
             if (tmpIdx >= MAX_ARG) return parser_unexpected_value;
             snprintf(outKey, outKeyLen, "App arg %d", tmpIdx);

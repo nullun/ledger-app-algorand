@@ -92,6 +92,19 @@ typedef enum tx_type_e {
 #define KEY_APP_BOX_INDEX         "i"
 #define KEY_APP_BOX_NAME          "n"
 #define KEY_APP_REJECT_VERSION    "aprv"
+#define KEY_APP_ACCESS_LIST       "al"
+
+#define KEY_APP_ACCESS_ADDRESS    "d"
+#define KEY_APP_ACCESS_APP        "p"
+#define KEY_APP_ACCESS_ASSET      "s"
+#define KEY_APP_ACCESS_HOLDING    "h"
+#define KEY_APP_ACCESS_LOCAL      "l"
+#define KEY_APP_ACCESS_BOX        "b"
+
+#define KEY_APP_HOLDING_ADDRESS   "d"
+#define KEY_APP_HOLDING_ASSET     "s"
+#define KEY_APP_LOCAL_ADDRESS     "d"
+#define KEY_APP_LOCAL_ASSET       "p"
 
 #define KEY_APARAMS_TOTAL         "t"
 #define KEY_APARAMS_DECIMALS      "dc"
@@ -120,6 +133,15 @@ typedef enum oncompletion {
   DELETEAPPOC  = 5,
 } oncompletion_t;
 
+typedef enum resource {
+  ACCESS_ADDRESS,
+  ACCESS_ASSET,
+  ACCESS_APP,
+  ACCESS_HOLDING,
+  ACCESS_LOCAL,
+  ACCESS_BOX,
+} resource_t;
+
 typedef struct {
   uint64_t total;
   uint64_t decimals;
@@ -143,6 +165,7 @@ typedef struct {
 #define ACCT_SIZE 32
 
 #define ACCT_FOREIGN_LIMIT 8
+#define MAX_RESOURCE_ACCESS 64
 
 #define MAX_ARG 16
 #define MAX_ARGLEN 2048
@@ -183,6 +206,29 @@ typedef struct {
 }box;
 
 typedef struct {
+  uint64_t addressIdx;
+  uint64_t assetIdx;
+} holding_ref;
+
+typedef struct {
+  uint64_t addressIdx;
+  uint64_t appIdx;
+} local_ref;
+
+// TODO: Should resource_t be the KEY_APP_ACCESS_* values instead? It'd be using char[2] rather than uint8_t
+typedef struct {
+  resource_t type;
+  union {
+    uint8_t address[ACCT_SIZE];
+    uint64_t asset;
+    uint64_t app;
+    holding_ref holding;
+    local_ref locals;
+    box box;
+  };
+} resource_ref;
+
+typedef struct {
   uint64_t id;
   uint8_t account[32];
   uint8_t flag;
@@ -199,6 +245,7 @@ typedef struct {
   uint8_t num_foreign_assets;
   uint8_t num_boxes;
   uint8_t num_app_args;
+  uint8_t num_access;
   uint8_t extra_pages;
   uint16_t aprog_len;
   uint16_t cprog_len;
@@ -215,6 +262,7 @@ typedef struct {
   uint64_t foreign_apps[MAX_FOREIGN_APPS];
   uint64_t foreign_assets[MAX_FOREIGN_ASSETS];
   box boxes[MAX_FOREIGN_APPS];
+  resource_ref access_list[MAX_RESOURCE_ACCESS];
 
 } txn_application;
 
@@ -309,6 +357,7 @@ typedef enum {
   IDX_APP_ID = 0,
   IDX_ON_COMPLETION,
   IDX_BOXES,
+  IDX_ACCESS_LIST,
   IDX_FOREIGN_APP,
   IDX_FOREIGN_ASSET,
   IDX_ACCOUNTS,

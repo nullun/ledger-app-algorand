@@ -857,6 +857,80 @@ __Z_INLINE parser_error_t _readBoxElement(parser_context_t *c, box *box) {
     return parser_ok;
 }
 
+__Z_INLINE parser_error_t _readAccessResource(parser_context_t *c, resource_ref *resource) {
+  uint16_t resourceSize = 0;
+  CHECK_ERROR(_readMapSize(c, &resourceSize))
+  if (resourceSize != 1) {
+    return parser_msgpack_array_unexpected_size;
+  }
+
+  uint8_t resourceType[2] = {0};
+  CHECK_ERROR(_readString(c, resourceType, sizeof(resourceType)))
+
+  // TODO: Make holding and local their own `_read` functions
+  if (strncmp((char *)resourceType, KEY_APP_ACCESS_ADDRESS, sizeof(KEY_APP_ACCESS_ADDRESS)) == 0) {
+    resource->type = ACCESS_ADDRESS;
+    CHECK_ERROR(_readBinFixed(c, resource->address, sizeof(resource->address)))
+    return parser_ok;
+  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_ASSET, sizeof(KEY_APP_ACCESS_ASSET)) == 0) {
+    resource->type = ACCESS_ASSET;
+    CHECK_ERROR(_readInteger(c, &resource->asset))
+    return parser_ok;
+  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_APP, sizeof(KEY_APP_ACCESS_APP)) == 0) {
+    resource->type = ACCESS_APP;
+    CHECK_ERROR(_readInteger(c, &resource->app))
+    return parser_ok;
+  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_HOLDING, sizeof(KEY_APP_ACCESS_HOLDING)) == 0) {
+    resource->type = ACCESS_HOLDING;
+    uint16_t refSize = 0;
+    CHECK_ERROR(_readMapSize(c, &refSize))
+    if (refSize != 2) {
+      return parser_msgpack_array_unexpected_size;
+    }
+    uint8_t holdingField[2] = {0};
+    CHECK_ERROR(_readString(c, holdingField, sizeof(holdingField)))
+    if (strncmp((char *)holdingField, KEY_APP_ACCESS_ADDRESS, sizeof(KEY_APP_ACCESS_ADDRESS)) == 0) {
+      CHECK_ERROR(_readInteger(c, &resource->holding.addressIdx))
+    } else {
+      return parser_unexpected_field;
+    }
+    CHECK_ERROR(_readString(c, holdingField, sizeof(holdingField)))
+    if (strncmp((char *)holdingField, KEY_APP_ACCESS_ASSET, sizeof(KEY_APP_ACCESS_ASSET)) == 0) {
+      CHECK_ERROR(_readInteger(c, &resource->holding.assetIdx))
+    } else {
+      return parser_unexpected_field;
+    }
+    return parser_ok;
+  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_LOCAL, sizeof(KEY_APP_ACCESS_LOCAL)) == 0) {
+    resource->type = ACCESS_LOCAL;
+    uint16_t refSize = 0;
+    CHECK_ERROR(_readMapSize(c, &refSize))
+    if (refSize != 2) {
+      return parser_msgpack_array_unexpected_size;
+    }
+    uint8_t localField[2] = {0};
+    CHECK_ERROR(_readString(c, localField, sizeof(localField)))
+    if (strncmp((char *)localField, KEY_APP_ACCESS_ADDRESS, sizeof(KEY_APP_ACCESS_ADDRESS)) == 0) {
+      CHECK_ERROR(_readInteger(c, &resource->locals.addressIdx))
+    } else {
+      return parser_unexpected_field;
+    }
+    CHECK_ERROR(_readString(c, localField, sizeof(localField)))
+    if (strncmp((char *)localField, KEY_APP_ACCESS_APP, sizeof(KEY_APP_ACCESS_APP)) == 0) {
+      CHECK_ERROR(_readInteger(c, &resource->locals.appIdx))
+    } else {
+      return parser_unexpected_field;
+    }
+    return parser_ok;
+  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_BOX, sizeof(KEY_APP_ACCESS_BOX)) == 0) {
+    resource->type = ACCESS_BOX;
+    CHECK_ERROR(_readBoxElement(c, &resource->box))
+    return parser_ok;
+  }
+
+  return parser_unexpected_field;
+}
+
 parser_error_t _readBoxes(parser_context_t *c, box boxes[], uint8_t *num_elements)
 {
     CHECK_ERROR(_readArraySize(c, num_elements))
@@ -869,6 +943,18 @@ parser_error_t _readBoxes(parser_context_t *c, box boxes[], uint8_t *num_element
     }
 
     return parser_ok;
+}
+
+parser_error_t _readAccessList(parser_context_t *c, resource_ref resources[], uint8_t *num_resources) {
+  CHECK_ERROR(_readArraySize(c, num_resources))
+  if (*num_resources > MAX_RESOURCE_ACCESS) {
+    return parser_msgpack_array_too_big;
+  }
+
+  for (size_t j = 0; j < *num_resources; j++) {
+    CHECK_ERROR(_readAccessResource(c, &resources[j]))
+  }
+  return parser_ok;
 }
 
 static parser_error_t _readTxType(parser_context_t *c, parser_tx_t *v)
@@ -1173,6 +1259,7 @@ static parser_error_t _readTxApplication(parser_context_t *c, parser_tx_t *v)
     application->num_foreign_assets = 0;
     application->num_accounts = 0;
     application->num_app_args = 0;
+    application->num_access = 0;
     application->extra_pages = 0;
     application->oncompletion = NOOPOC;
     application->aprog_len = 0;
@@ -1192,6 +1279,11 @@ static parser_error_t _readTxApplication(parser_context_t *c, parser_tx_t *v)
     if (_findKey(c, KEY_APP_BOXES) == parser_ok) {
         CHECK_ERROR(_readBoxes(c, application->boxes, &application->num_boxes))
         DISPLAY_ITEM(IDX_BOXES, application->num_boxes, tx_num_items)
+    }
+
+    if (_findKey(c, KEY_APP_ACCESS_LIST) == parser_ok) {
+      CHECK_ERROR(_readAccessList(c, application->access_list, &application->num_access))
+      DISPLAY_ITEM(IDX_ACCESS_LIST, application->num_access, tx_num_items)
     }
 
     if (_findKey(c, KEY_APP_FOREIGN_APPS) == parser_ok) {
