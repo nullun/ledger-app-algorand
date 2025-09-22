@@ -165,7 +165,7 @@ typedef struct {
 #define ACCT_SIZE 32
 
 #define ACCT_FOREIGN_LIMIT 8
-#define MAX_RESOURCE_ACCESS 64
+#define MAX_RESOURCE_ACCESS 16
 
 #define MAX_ARG 16
 #define MAX_ARGLEN 2048

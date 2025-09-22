@@ -910,6 +910,7 @@ __Z_INLINE parser_error_t _readAccessLocal(parser_context_t *c, local_ref *local
 }
 
 __Z_INLINE parser_error_t _readAccessResource(parser_context_t *c, resource_ref *resource) {
+
   uint16_t resourceSize = 0;
   CHECK_ERROR(_readMapSize(c, &resourceSize))
   if (resourceSize != 1) {
@@ -919,45 +920,44 @@ __Z_INLINE parser_error_t _readAccessResource(parser_context_t *c, resource_ref 
   uint8_t resourceType[2] = {0};
   CHECK_ERROR(_readString(c, resourceType, sizeof(resourceType)))
 
-  if (strncmp((char *)resourceType, KEY_APP_ACCESS_ADDRESS, sizeof(KEY_APP_ACCESS_ADDRESS)) == 0) {
+  // Access keys are a single letter, so let's just use
+  // the first raw uint8_t value rather than use strncmp.
+  switch (resourceType[0]) {
+    case KEY_APP_ACCESS_ADDRESS[0]:
+      resource->type = ACCESS_ADDRESS;
+      CHECK_ERROR(_readBinFixed(c, resource->address, sizeof(resource->address)));
+      break;
 
-    resource->type = ACCESS_ADDRESS;
-    CHECK_ERROR(_readBinFixed(c, resource->address, sizeof(resource->address)))
-    return parser_ok;
+    case KEY_APP_ACCESS_ASSET[0]:
+      resource->type = ACCESS_ASSET;
+      CHECK_ERROR(_readInteger(c, &resource->asset));
+      break;
 
-  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_ASSET, sizeof(KEY_APP_ACCESS_ASSET)) == 0) {
+    case KEY_APP_ACCESS_APP[0]:
+      resource->type = ACCESS_APP;
+      CHECK_ERROR(_readInteger(c, &resource->app));
+      break;
 
-    resource->type = ACCESS_ASSET;
-    CHECK_ERROR(_readInteger(c, &resource->asset))
-    return parser_ok;
+    case KEY_APP_ACCESS_HOLDING[0]:
+      resource->type = ACCESS_HOLDING;
+      CHECK_ERROR(_readAccessHolding(c, &resource->holding));
+      break;
 
-  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_APP, sizeof(KEY_APP_ACCESS_APP)) == 0) {
+    case KEY_APP_ACCESS_LOCAL[0]:
+      resource->type = ACCESS_LOCAL;
+      CHECK_ERROR(_readAccessLocal(c, &resource->locals));
+      break;
 
-    resource->type = ACCESS_APP;
-    CHECK_ERROR(_readInteger(c, &resource->app))
-    return parser_ok;
+    case KEY_APP_ACCESS_BOX[0]:
+      resource->type = ACCESS_BOX;
+      CHECK_ERROR(_readBoxElement(c, &resource->box));
+      break;
 
-  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_HOLDING, sizeof(KEY_APP_ACCESS_HOLDING)) == 0) {
-
-    resource->type = ACCESS_HOLDING;
-    CHECK_ERROR(_readAccessHolding(c, &resource->holding));
-    return parser_ok;
-
-  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_LOCAL, sizeof(KEY_APP_ACCESS_LOCAL)) == 0) {
-
-    resource->type = ACCESS_LOCAL;
-    CHECK_ERROR(_readAccessLocal(c, &resource->locals))
-    return parser_ok;
-
-  } else if (strncmp((char *)resourceType, KEY_APP_ACCESS_BOX, sizeof(KEY_APP_ACCESS_BOX)) == 0) {
-
-    resource->type = ACCESS_BOX;
-    CHECK_ERROR(_readBoxElement(c, &resource->box))
-    return parser_ok;
-
+    default:
+      return parser_unexpected_field;
   }
 
-  return parser_unexpected_field;
+  return parser_ok;
 }
 
 parser_error_t _readBoxes(parser_context_t *c, box boxes[], uint8_t *num_elements)
