@@ -194,7 +194,6 @@ static parser_error_t parser_printAccessList(char *outKey, uint16_t outKeyLen, c
 
   resource_t type = application->access_list[refIdx].type;
 
-  // TODO: Change 80 to 58?
   char addr[80] = {0};
   switch (type) {
     case ACCESS_ADDRESS:

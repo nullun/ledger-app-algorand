@@ -215,7 +215,6 @@ typedef struct {
   uint64_t appIdx;
 } local_ref;
 
-// TODO: Should resource_t be the KEY_APP_ACCESS_* values instead? It'd be using char[2] rather than uint8_t
 typedef struct {
   resource_t type;
   union {
