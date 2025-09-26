@@ -192,60 +192,71 @@ static parser_error_t parser_printAccessList(char *outKey, uint16_t outKeyLen, c
   const uint8_t refIdx = displayIdx;
   if (refIdx >= MAX_RESOURCE_ACCESS) return parser_unexpected_value;
 
-  resource_t type = application->access_list[refIdx].type;
+  resource_t type = application->access[refIdx].type;
 
   char addr[80] = {0};
   switch (type) {
+    case ACCESS_EMPTY:
+      // We don't want to display multiple "empty refs", just
+      // display how many there are on the first encounter.
+      for (uint8_t j = 0; j < refIdx; j++) {
+        if (application->access[j].type == ACCESS_EMPTY) {
+          return parser_ok;
+        }
+      }
+      snprintf(outKey, outKeyLen, "Empty Refs");
+      snprintf(outVal, outValLen, "%d", application->num_empty_refs);
+      break;
     case ACCESS_ADDRESS:
       snprintf(outKey, outKeyLen, "Access Address");
-      snprintf(outVal, outValLen, "%s", application->access_list[refIdx].address);
-      if (encodePubKey((uint8_t*) addr, sizeof(addr), application->access_list[refIdx].address) == 0) {
+      snprintf(outVal, outValLen, "%s", application->access[refIdx].address);
+      if (encodePubKey((uint8_t*) addr, sizeof(addr), application->access[refIdx].address) == 0) {
           return parser_unexpected_buffer_end;
       }
       pageString(outVal, outValLen, addr, pageIdx, pageCount);
       break;
     case ACCESS_ASSET:
       snprintf(outKey, outKeyLen, "Access Asset");
-      snprintf(outVal, outValLen, "%d", (int)application->access_list[refIdx].asset);
+      snprintf(outVal, outValLen, "%d", (int)application->access[refIdx].asset);
       break;
     case ACCESS_APP:
       snprintf(outKey, outKeyLen, "Access App");
-      snprintf(outVal, outValLen, "%d", (int)application->access_list[refIdx].app);
+      snprintf(outVal, outValLen, "%d", (int)application->access[refIdx].app);
       break;
     case ACCESS_HOLDING:
       snprintf(outKey, outKeyLen, "Access Holding");
-      const uint64_t holdingAddrIdx = application->access_list[refIdx].holding.addressIdx - 1;
-      const uint64_t holdingAssetIdx = application->access_list[refIdx].holding.assetIdx - 1;
+      const uint64_t holdingAddrIdx = application->access[refIdx].holding.addressIdx - 1;
+      const uint64_t holdingAssetIdx = application->access[refIdx].holding.assetIdx - 1;
       char holdingAddr[80] = {0};
-      if (encodePubKey((uint8_t*) holdingAddr, sizeof(holdingAddr), application->access_list[holdingAddrIdx].address) == 0) {
+      if (encodePubKey((uint8_t*) holdingAddr, sizeof(holdingAddr), application->access[holdingAddrIdx].address) == 0) {
           return parser_unexpected_buffer_end;
       }
-      snprintf(outVal, outValLen, "%d+%s", (int)application->access_list[holdingAssetIdx].asset, holdingAddr);
+      snprintf(outVal, outValLen, "%d+%s", (int)application->access[holdingAssetIdx].asset, holdingAddr);
       break;
     case ACCESS_LOCAL:
       snprintf(outKey, outKeyLen, "Access Local");
-      const uint64_t localAddrIdx = application->access_list[refIdx].locals.addressIdx - 1;
-      const uint64_t localAppIdx = application->access_list[refIdx].locals.appIdx - 1;
+      const uint64_t localAddrIdx = application->access[refIdx].locals.addressIdx - 1;
+      const uint64_t localAppIdx = application->access[refIdx].locals.appIdx - 1;
       char localAddr[80] = {0};
-      if (encodePubKey((uint8_t*) localAddr, sizeof(localAddr), application->access_list[localAddrIdx].address) == 0) {
+      if (encodePubKey((uint8_t*) localAddr, sizeof(localAddr), application->access[localAddrIdx].address) == 0) {
           return parser_unexpected_buffer_end;
       }
-      snprintf(outVal, outValLen, "%d+%s", (int)application->access_list[localAppIdx].app, localAddr);
+      snprintf(outVal, outValLen, "%d+%s", (int)application->access[localAppIdx].app, localAddr);
       break;
     case ACCESS_BOX:
       snprintf(outKey, outKeyLen, "Access Box");
-      if (application->access_list[refIdx].box.n != NULL && application->access_list[refIdx].box.n_len > 0) {
+      if (application->access[refIdx].box.n != NULL && application->access[refIdx].box.n_len > 0) {
 
           bool printable = true;
-          for (uint16_t j = 0; j < application->access_list[refIdx].box.n_len; j++) {
-              printable &= IS_PRINTABLE(*(application->access_list[refIdx].box.n + j));
+          for (uint16_t j = 0; j < application->access[refIdx].box.n_len; j++) {
+              printable &= IS_PRINTABLE(*(application->access[refIdx].box.n + j));
           }
 
           if (printable) {
-              pageStringExt(outVal, outValLen, (const char*) application->access_list[refIdx].box.n,
-                          application->access_list[refIdx].box.n_len, pageIdx, pageCount);
+              pageStringExt(outVal, outValLen, (const char*) application->access[refIdx].box.n,
+                          application->access[refIdx].box.n_len, pageIdx, pageCount);
           } else {
-              base64_encode(outVal, outValLen, (const uint8_t*) application->access_list[refIdx].box.n, application->access_list[refIdx].box.n_len);
+              base64_encode(outVal, outValLen, (const uint8_t*) application->access[refIdx].box.n, application->access[refIdx].box.n_len);
           }
       } else {
           char null_box[8] = {0};

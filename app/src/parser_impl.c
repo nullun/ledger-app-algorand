@@ -22,6 +22,7 @@
 #include "coin.h"
 #include "crypto_utils.h"
 #include "apdu_codes.h"
+#include "parser_txdef.h"
 #include "zxformat.h"
 #include "zxerror.h"
 #include "jsmn.h"
@@ -913,8 +914,12 @@ __Z_INLINE parser_error_t _readAccessResource(parser_context_t *c, resource_ref 
 
   uint16_t resourceSize = 0;
   CHECK_ERROR(_readMapSize(c, &resourceSize))
-  if (resourceSize != 1) {
+  if (resourceSize > 1) {
     return parser_msgpack_array_unexpected_size;
+  } else if (resourceSize == 0) {
+    // EmptyRef
+    resource->type = ACCESS_EMPTY;
+    return parser_ok;
   }
 
   uint8_t resourceType[2] = {0};
@@ -974,14 +979,17 @@ parser_error_t _readBoxes(parser_context_t *c, box boxes[], uint8_t *num_element
     return parser_ok;
 }
 
-parser_error_t _readAccessList(parser_context_t *c, resource_ref resources[], uint8_t *num_resources) {
+parser_error_t _readAccessList(parser_context_t *c, resource_ref resources[], uint8_t *num_resources, txn_application *application) {
   CHECK_ERROR(_readArraySize(c, num_resources))
   if (*num_resources > MAX_RESOURCE_ACCESS) {
     return parser_msgpack_array_too_big;
   }
 
   for (size_t j = 0; j < *num_resources; j++) {
-    CHECK_ERROR(_readAccessResource(c, &resources[j]))
+    CHECK_ERROR(_readAccessResource(c, &resources[j]));
+    if (resources[j].type == ACCESS_EMPTY) {
+      application->num_empty_refs++;
+    }
   }
   return parser_ok;
 }
@@ -1311,8 +1319,8 @@ static parser_error_t _readTxApplication(parser_context_t *c, parser_tx_t *v)
     }
 
     if (_findKey(c, KEY_APP_ACCESS_LIST) == parser_ok) {
-      CHECK_ERROR(_readAccessList(c, application->access_list, &application->num_access))
-      DISPLAY_ITEM(IDX_ACCESS_LIST, application->num_access, tx_num_items)
+      CHECK_ERROR(_readAccessList(c, application->access, &application->num_access, application))
+      DISPLAY_ITEM(IDX_ACCESS_LIST, application->num_access - (application->num_empty_refs ? application->num_empty_refs : 0), tx_num_items)
     }
 
     if (_findKey(c, KEY_APP_FOREIGN_APPS) == parser_ok) {

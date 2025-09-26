@@ -134,6 +134,7 @@ typedef enum oncompletion {
 } oncompletion_t;
 
 typedef enum resource {
+  ACCESS_EMPTY,
   ACCESS_ADDRESS,
   ACCESS_ASSET,
   ACCESS_APP,
@@ -245,6 +246,7 @@ typedef struct {
   uint8_t num_boxes;
   uint8_t num_app_args;
   uint8_t num_access;
+  uint8_t num_empty_refs;
   uint8_t extra_pages;
   uint16_t aprog_len;
   uint16_t cprog_len;
@@ -261,7 +263,7 @@ typedef struct {
   uint64_t foreign_apps[MAX_FOREIGN_APPS];
   uint64_t foreign_assets[MAX_FOREIGN_ASSETS];
   box boxes[MAX_FOREIGN_APPS];
-  resource_ref access_list[MAX_RESOURCE_ACCESS];
+  resource_ref access[MAX_RESOURCE_ACCESS];
 
 } txn_application;
 
