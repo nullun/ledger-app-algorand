@@ -184,7 +184,7 @@ static parser_error_t parser_printBoxes(char *outKey, uint16_t outKeyLen, char *
     return parser_ok;
 }
 
-static parser_error_t parser_printAccessList(char *outKey, uint16_t outKeyLen, char *outVal, uint16_t outValLen, uint8_t displayIdx, uint8_t pageIdx, uint8_t *pageCount, txn_application *application) {
+static parser_error_t parser_printAccessList(char *outKey, uint16_t outKeyLen, char *outVal, uint16_t outValLen, uint8_t displayIdx, uint8_t pageIdx, uint8_t *pageCount, txn_application *application, uint8_t sender[32]) {
   if (outKey == NULL || outVal == NULL || application == NULL) {
     return parser_unexpected_error;
   }
@@ -225,23 +225,32 @@ static parser_error_t parser_printAccessList(char *outKey, uint16_t outKeyLen, c
       break;
     case ACCESS_HOLDING:
       snprintf(outKey, outKeyLen, "Access Holding");
-      const uint64_t holdingAddrIdx = application->access[refIdx].holding.addressIdx - 1;
-      const uint64_t holdingAssetIdx = application->access[refIdx].holding.assetIdx - 1;
+      uint8_t *holdingAddrOrSnd = sender;
+      if (application->access[refIdx].holding.addressIdx > 0) {
+        holdingAddrOrSnd = application->access[application->access[refIdx].holding.addressIdx - 1].address;
+      }
+      const uint64_t holdingAssetIdx = (application->access[refIdx].holding.assetIdx ? application->access[refIdx].holding.assetIdx - 1 : 0);
       char holdingAddr[80] = {0};
-      if (encodePubKey((uint8_t*) holdingAddr, sizeof(holdingAddr), application->access[holdingAddrIdx].address) == 0) {
+      if (encodePubKey((uint8_t*) holdingAddr, sizeof(holdingAddr), holdingAddrOrSnd) == 0) {
           return parser_unexpected_buffer_end;
       }
       snprintf(outVal, outValLen, "%d+%s", (int)application->access[holdingAssetIdx].asset, holdingAddr);
       break;
     case ACCESS_LOCAL:
       snprintf(outKey, outKeyLen, "Access Local");
-      const uint64_t localAddrIdx = application->access[refIdx].locals.addressIdx - 1;
-      const uint64_t localAppIdx = application->access[refIdx].locals.appIdx - 1;
+      uint8_t *localAddrOrSnd = sender;
+      if (application->access[refIdx].locals.addressIdx > 0) {
+        localAddrOrSnd = application->access[application->access[refIdx].locals.addressIdx - 1].address;
+      }
+      uint64_t localAppID = application->id;
+      if (application->access[refIdx].locals.appIdx > 0) {
+        localAppID = application->access[application->access[refIdx].locals.appIdx - 1].app;
+      }
       char localAddr[80] = {0};
-      if (encodePubKey((uint8_t*) localAddr, sizeof(localAddr), application->access[localAddrIdx].address) == 0) {
+      if (encodePubKey((uint8_t*) localAddr, sizeof(localAddr), localAddrOrSnd) == 0) {
           return parser_unexpected_buffer_end;
       }
-      snprintf(outVal, outValLen, "%d+%s", (int)application->access[localAppIdx].app, localAddr);
+      snprintf(outVal, outValLen, "%d+%s", (int)localAppID, localAddr);
       break;
     case ACCESS_BOX:
       snprintf(outKey, outKeyLen, "Access Box");
@@ -714,7 +723,7 @@ static parser_error_t parser_printTxApplication(parser_context_t *ctx,
 
         case IDX_ACCESS_LIST: {
           const uint8_t tmpIdx = (displayIdx - application->num_boxes) - IDX_BOXES;
-          return parser_printAccessList(outKey, outKeyLen, outVal, outValLen, tmpIdx, pageIdx, pageCount, application);
+          return parser_printAccessList(outKey, outKeyLen, outVal, outValLen, tmpIdx, pageIdx, pageCount, application, ctx->parser_tx_obj->sender);
         }
 
         case IDX_FOREIGN_APP: {

@@ -862,23 +862,27 @@ __Z_INLINE parser_error_t _readAccessHolding(parser_context_t *c, holding_ref *h
 
   uint16_t refSize = 0;
   CHECK_ERROR(_readMapSize(c, &refSize))
-  if (refSize != 2) {
+  if (refSize > 2) {
     return parser_msgpack_array_unexpected_size;
   }
 
-  uint8_t holdingField[2] = {0};
-  CHECK_ERROR(_readString(c, holdingField, sizeof(holdingField)))
-  if (strncmp((char *)holdingField, KEY_APP_ACCESS_ADDRESS, sizeof(KEY_APP_ACCESS_ADDRESS)) == 0) {
-    CHECK_ERROR(_readInteger(c, &holding->addressIdx))
-  } else {
-    return parser_unexpected_field;
-  }
+  // Set to zero in case they're not provided
+  holding->addressIdx = 0;
+  holding->assetIdx = 0;
 
-  CHECK_ERROR(_readString(c, holdingField, sizeof(holdingField)))
-  if (strncmp((char *)holdingField, KEY_APP_ACCESS_ASSET, sizeof(KEY_APP_ACCESS_ASSET)) == 0) {
-    CHECK_ERROR(_readInteger(c, &holding->assetIdx))
-  } else {
-    return parser_unexpected_field;
+  for (uint8_t j = 0; j < refSize; j++) {
+    uint8_t holdingField[2] = {0};
+    CHECK_ERROR(_readString(c, holdingField, sizeof(holdingField)))
+    switch (holdingField[0]) {
+      case KEY_APP_ACCESS_ADDRESS[0]:
+        CHECK_ERROR(_readInteger(c, &holding->addressIdx));
+        break;
+      case KEY_APP_ACCESS_ASSET[0]:
+        CHECK_ERROR(_readInteger(c, &holding->assetIdx));
+        break;
+      default:
+        return parser_unexpected_field;
+    }
   }
 
   return parser_ok;
@@ -888,23 +892,27 @@ __Z_INLINE parser_error_t _readAccessLocal(parser_context_t *c, local_ref *local
 
   uint16_t refSize = 0;
   CHECK_ERROR(_readMapSize(c, &refSize))
-  if (refSize != 2) {
+  if (refSize > 2) {
     return parser_msgpack_array_unexpected_size;
   }
 
-  uint8_t localField[2] = {0};
-  CHECK_ERROR(_readString(c, localField, sizeof(localField)))
-  if (strncmp((char *)localField, KEY_APP_ACCESS_ADDRESS, sizeof(KEY_APP_ACCESS_ADDRESS)) == 0) {
-    CHECK_ERROR(_readInteger(c, &local->addressIdx))
-  } else {
-    return parser_unexpected_field;
-  }
+  // Set to zero in case they're not provided
+  local->addressIdx = 0;
+  local->appIdx = 0;
 
-  CHECK_ERROR(_readString(c, localField, sizeof(localField)))
-  if (strncmp((char *)localField, KEY_APP_ACCESS_APP, sizeof(KEY_APP_ACCESS_APP)) == 0) {
-    CHECK_ERROR(_readInteger(c, &local->appIdx))
-  } else {
-    return parser_unexpected_field;
+  for (uint8_t j = 0; j < refSize; j++) {
+    uint8_t localField[2] = {0};
+    CHECK_ERROR(_readString(c, localField, sizeof(localField)))
+    switch (localField[0]) {
+      case KEY_APP_ACCESS_ADDRESS[0]:
+        CHECK_ERROR(_readInteger(c, &local->addressIdx));
+        break;
+      case KEY_APP_ACCESS_APP[0]:
+        CHECK_ERROR(_readInteger(c, &local->appIdx));
+        break;
+      default:
+        return parser_unexpected_field;
+    }
   }
 
   return parser_ok;
